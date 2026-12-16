@@ -1753,6 +1753,27 @@ bool WGSLSourceEmitter::tryEmitInstExprImpl(IRInst* inst, const EmitOpInfo& inOu
             m_writer->emit(")");
             return true;
         }
+    case kIROp_Less:
+    case kIROp_Greater:
+    case kIROp_Leq:
+    case kIROp_Geq:
+        {
+            // WGSL also uses '<' and '>' as template list delimiters [1]: an identifier followed
+            // by '<' starts a template list if a '>' follows at the same parenthesis nesting
+            // depth, and a ',' does not end the search. Arguments are emitted at `General`
+            // precedence, which adds no parentheses, so `bool2(a < b, a > b)` became
+            // `vec2<bool>(a_0 < b_0, a_0 > b_0)` and parsed as the template list `a_0<b_0, a_0>`.
+            // A comparison in its own parentheses cannot pair with a token outside it. '<=' can
+            // neither start nor end a template list, but is wrapped too so all four relational
+            // operators follow one rule. The inner `None` keeps the default path from adding a
+            // second pair.
+            //
+            // [1] https://www.w3.org/TR/WGSL/#template-lists-sec
+            m_writer->emit("(");
+            defaultEmitInstExpr(inst, getInfo(EmitOp::None));
+            m_writer->emit(")");
+            return true;
+        }
     case kIROp_Neg:
         {
             auto opType = inst->getOperand(0)->getDataType();
